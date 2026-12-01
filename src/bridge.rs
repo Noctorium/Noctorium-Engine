@@ -1,4 +1,4 @@
-//! The engine inside an Android app. Lines go in with `send` (requests) and `newpipe` (the extractor's answers), and
+//! The engine inside a Kotlin app, on Android or a computer. Lines go in with `send` (requests) and `newpipe` (the extractor's answers), and
 //! come out of `next`, which waits: `A` then an answer, or `N` then a question for the extractor. One thread of the
 //! app's calls `next` in a loop, so Rust never has to call into Java.
 

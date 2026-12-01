@@ -1,7 +1,7 @@
 # Noctorium Engine
 
-Finds songs and their audio, as fast as the services allow. Being built and tested by itself: no Noctorium app uses
-it yet.
+Finds songs and their audio, as fast as the services allow. Noctorium's desktop, CLI and Android apps have it as a choice
+in their settings, off until chosen.
 
 - **`extractor/`** (Kotlin): NewPipe Extractor, kept running as a worker.
 - **`android/`** (Kotlin): the same two as an Android library, in the app's own process.
@@ -63,7 +63,14 @@ x86_64-linux-android`, or unpacked by hand in the folder `NOCTORIUM_RUST_STD` na
 There is no yt-dlp there: Android starts no programs an app brings with it. NewPipe alone, asked twice when need be,
 resolved 59 of 60 YouTube songs; the other needs an account of age.
 
-## For an app
+## In an app on a computer
+
+    cd jvm && ./gradlew test jar                      # build/libs/noctorium-engine.jar, with this computer's core
+
+The same `NoctoriumEngine` as on Android, in the app's own process. A tag `v…` releases that jar with the core for Windows,
+Linux and both kinds of Mac, and the Android library. Set `noctorium.engine.folder` to where the core may be unpacked.
+
+## For another program
 
 `noctorium-engine serve` reads one JSON request per line and answers each in its own time, by its `id`:
 

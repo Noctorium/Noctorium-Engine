@@ -1,0 +1,84 @@
+name: CI
+
+# The core for each kind of computer, the jar and the Android library with all of it; on a tag, a release of the two.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  native:
+    name: Core for ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Linux there is a runner for, so it runs on the ones after it.
+          - { os: ubuntu-22.04, platform: linux-x64, target: x86_64-unknown-linux-gnu, library: libnoctorium_engine.so }
+          - { os: windows-latest, platform: windows-x64, target: x86_64-pc-windows-msvc, library: noctorium_engine.dll }
+          - { os: macos-15, platform: macos-arm64, target: aarch64-apple-darwin, library: libnoctorium_engine.dylib }
+          - { os: macos-15, platform: macos-x64, target: x86_64-apple-darwin, library: libnoctorium_engine.dylib }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - run: rustup target add ${{ matrix.target }}
+      - name: Build
+        shell: bash
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '11.0'
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then export RUSTFLAGS="-C target-feature=+crt-static"; fi
+          cargo test --lib
+          cargo rustc --release --lib --crate-type cdylib --target ${{ matrix.target }}
+          mkdir -p jvm/build/natives/noctorium-engine/${{ matrix.platform }}
+          cp target/${{ matrix.target }}/release/${{ matrix.library }} jvm/build/natives/noctorium-engine/${{ matrix.platform }}/
+      # Loaded and started where it will run. The Intel Mac's cannot be, on an arm one.
+      - if: matrix.platform != 'macos-x64'
+        shell: bash
+        working-directory: jvm
+        run: ./gradlew test -PnativesHere --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.platform }}
+          path: jvm/build/natives
+          if-no-files-found: error
+
+  package:
+    name: Jar and Android library
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: jvm/build/natives
+      - run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" > /dev/null
+      - run: (cd extractor && ./gradlew test --console=plain)
+      - run: (cd jvm && ./gradlew jar -PnativesHere --console=plain)
+      - run: (cd android && ./gradlew assembleRelease --console=plain)
+      - run: |
+          mkdir out
+          cp jvm/build/libs/noctorium-engine.jar out/
+          cp android/build/outputs/aar/*release.aar out/noctorium-engine.aar
+          for p in linux-x64 windows-x64 macos-arm64 macos-x64; do unzip -l out/noctorium-engine.jar | grep "noctorium-engine/$p/"; done
+          for a in arm64-v8a armeabi-v7a x86_64; do unzip -l out/noctorium-engine.aar | grep "jni/$a/libnoctorium_engine.so"; done
+          (cd out && sha256sum * | tee SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with: { name: engine, path: out }
+      - if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --title "$GITHUB_REF_NAME" --notes "The engine as Noctorium's apps build it in."

@@ -4,8 +4,7 @@
 //! kept one step from answering. This is what decides between them, checks what they say, ranks what they find
 //! and remembers it.
 
-#[cfg(target_os = "android")]
-mod android;
+mod bridge;
 pub mod engine;
 pub mod newpipe;
 pub mod rank;

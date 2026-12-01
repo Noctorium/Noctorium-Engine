@@ -39,7 +39,8 @@ kotlin {
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach { exclude("**/Main.kt") }
 
 dependencies {
-    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
+    // Noctorium-Mobile's own: an app has one NewPipe, and its original engine stays on the version it knows.
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.26.5")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
