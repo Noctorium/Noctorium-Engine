@@ -1,8 +1,10 @@
 package app.noctorium.engine
 
 import android.media.MediaPlayer
+import android.net.Uri
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -44,13 +46,18 @@ class EngineTest {
             player.setOnPreparedListener { it.start() }
             player.setOnErrorListener { _, what, extra -> problem = "$what/$extra"; playing.countDown(); true }
             player.setOnInfoListener { _, what, _ -> say("player $what"); false }
-            player.setDataSource(stream.url)
+            var loaded = 0
+            player.setOnBufferingUpdateListener { _, percent -> loaded = percent }
+            player.setDataSource(InstrumentationRegistry.getInstrumentation().targetContext, Uri.parse(stream.url), stream.headers)
             player.prepareAsync()
             for (i in 1..40) if (problem.isEmpty() && !runCatching { player.currentPosition > 2_000 }.getOrDefault(false)) playing.await(500, TimeUnit.MILLISECONDS)
             say("played to ${player.currentPosition} of ${player.duration} ms $problem")
             assertEquals("", problem)
             assertTrue(player.currentPosition > 2_000)
             assertTrue(player.duration > 400_000, "the whole song, not a part of it")
+            for (i in 1..40) if (loaded < 100) delay(500)
+            say("loaded $loaded% at ${player.currentPosition} ms")
+            assertEquals(100, loaded, "all of it loaded early, for when the network goes")
             player.release()
         }
     }

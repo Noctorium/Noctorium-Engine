@@ -73,6 +73,34 @@ async fn what_newpipe_alone_can_do_is_what_android_has() {
     assert!(failed.len() <= 1);
 }
 
+/// With the headers the engine gives, the whole of a song is there long before it has played.
+#[tokio::test]
+#[ignore]
+async fn a_whole_song_comes_at_once() {
+    let engine = Engine::new(options(real()));
+    let http = reqwest::Client::new();
+    for id in ["RgKAFK5djSk", "hT_nvWreIhg", "OPf0YbXqDm0", "fJ9rUzIMcZQ"] {
+        let stream = engine.resolve(&format!("https://music.youtube.com/watch?v={id}")).await.unwrap();
+        let mut sizes = vec![];
+        for asked_whole in [true, false] {
+            let mut ask = http.get(&stream.url).timeout(std::time::Duration::from_secs(10));
+            for (name, value) in stream.headers.iter().filter(|(name, _)| asked_whole || name.as_str() != "Range") {
+                ask = ask.header(name, value);
+            }
+            let mut reply = ask.send().await.unwrap();
+            assert!(reply.status().is_success(), "{}", reply.status());
+            let (started, mut got) = (Instant::now(), 0);
+            while let Ok(Some(some)) = reply.chunk().await {
+                got += some.len();
+            }
+            sizes.push((got, started.elapsed().as_millis()));
+        }
+        println!("{id} by {}: with a range {} bytes in {} ms, without {} in {} ms", stream.source, sizes[0].0, sizes[0].1, sizes[1].0, sizes[1].1);
+        let length = stream.url.split("clen=").nth(1).and_then(|rest| rest.split('&').next()).unwrap();
+        assert_eq!(sizes[0].0.to_string(), length, "the whole of it within ten seconds");
+    }
+}
+
 #[tokio::test]
 #[ignore]
 async fn half_a_minute_is_not_the_song() {

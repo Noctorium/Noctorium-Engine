@@ -70,7 +70,8 @@ async fn try_it(engine: Arc<Engine>) {
                     }
                     let mut command = tokio::process::Command::new(mpv());
                     command.args(["--no-video", "--really-quiet", "--no-terminal"]).kill_on_drop(true);
-                    if let Some(agent) = &stream.user_agent {
+                    // mpv asks with a range of its own.
+                    if let Some(agent) = stream.headers.get("User-Agent") {
                         command.arg(format!("--user-agent={agent}"));
                     }
                     match command.arg("--").arg(&stream.url).spawn() {

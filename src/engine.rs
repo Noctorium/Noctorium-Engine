@@ -237,6 +237,9 @@ impl Engine {
     async fn checked(&self, mut stream: Stream) -> Result<Stream, String> {
         stream::plays(&self.http, &stream).await?;
         stream.expires = stream::expiry(&stream.url, now());
+        if let Some(range) = stream::whole(&stream.url, stream.hls) {
+            stream.headers.insert("Range".into(), range.into());
+        }
         Ok(stream)
     }
 }

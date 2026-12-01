@@ -42,9 +42,18 @@ data class Track(
     val also: List<String> = emptyList(),
 )
 
-/** Where a song's audio is, until [expires] (seconds since 1970). */
+/**
+ * Where a song's audio is, until [expires] (seconds since 1970). The player asks with [headers], from the song's start:
+ * the whole song then comes at once, and plays on when the network goes.
+ */
 @Serializable
-data class Stream(val url: String, val hls: Boolean = false, val mime: String? = null, val userAgent: String? = null, val expires: Long = 0)
+data class Stream(
+    val url: String,
+    val hls: Boolean = false,
+    val mime: String? = null,
+    val headers: Map<String, String> = emptyMap(),
+    val expires: Long = 0,
+)
 
 class EngineException(message: String) : Exception(message)
 

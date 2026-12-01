@@ -74,7 +74,7 @@ fn parse(output: &str) -> Option<Stream> {
         url: found["url"].as_str().filter(|u| u.starts_with("http"))?.to_owned(),
         hls: found["protocol"].as_str().is_some_and(|p| p.starts_with("m3u8")),
         mime: found["ext"].as_str().map(|ext| format!("audio/{ext}")),
-        user_agent: found["http_headers"]["User-Agent"].as_str().map(str::to_owned),
+        headers: found["http_headers"]["User-Agent"].as_str().map(|agent| ("User-Agent".to_owned(), agent.to_owned())).into_iter().collect(),
         expires: 0,
         source: "yt-dlp".into(),
     })
@@ -88,7 +88,7 @@ mod tests {
     fn reads_what_yt_dlp_prints() {
         let said = "noise\n{\"url\": \"https://a/b\", \"protocol\": \"m3u8_native\", \"ext\": \"mp3\", \"http_headers\": {\"User-Agent\": \"UA\"}}\n";
         let stream = parse(said).unwrap();
-        assert_eq!((stream.url.as_str(), stream.hls, stream.user_agent.as_deref()), ("https://a/b", true, Some("UA")));
+        assert_eq!((stream.url.as_str(), stream.hls, stream.headers["User-Agent"].as_str()), ("https://a/b", true, "UA"));
         assert!(parse("ERROR: gone").is_none());
     }
 }
